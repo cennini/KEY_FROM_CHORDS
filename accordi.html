@@ -1,0 +1,164 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Keys from Chords</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --primary: #2ecc71; --text: #f8fafc; --muted: #475569; }
+        
+        body { 
+            font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text);
+            margin: 0; padding: 5px; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        .header { text-align: center; padding: 10px 0; }
+        
+        /* STILE UNIFICATO PER TUTTI GLI ELEMENTI DI CONTROLLO E TITOLI */
+        h2, .results-box strong, .btn, .reset-btn {
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            line-height: 1;
+        }
+
+        h2 { margin: 0; color: var(--primary); }
+
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding: 0; }
+        
+        .chord-row {
+            display: flex; align-items: center; gap: 1px; background: rgba(255,255,255,0.02);
+            padding: 0px 1px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.05); height: 28px;
+        }
+        
+        .note-label { width: 30px; font-weight: bold; font-size: 0.75rem; color: var(--muted); text-align: center; text-transform: uppercase; }
+        .note-label.suggested { color: var(--primary); }
+
+        .btn {
+            flex: 1; padding: 8px 0; border-radius: 3px; border: 1px solid #334155;
+            background: #1e293b; color: var(--muted); cursor: pointer; transition: 0.1s;
+        }
+        
+        .btn.suggested { color: var(--primary); border-color: #334155; }
+        .btn.active { background: var(--primary); border-color: var(--primary); color: #0f172a !important; }
+        .btn.disabled { opacity: 0.1; pointer-events: none; }
+        
+        /* dim: corsivo, minuscolo, stesso font e grassetto */
+        i { font-style: italic; font-weight: bold; text-transform: lowercase; }
+
+        /* RESET: Ora identico agli altri testi */
+        .reset-btn {
+            width: 100%; padding: 10px; margin: 5px 0; background: rgba(239, 68, 68, 0.1);
+            border: 1px solid #ef4444; color: #ef4444; border-radius: 8px; cursor: pointer;
+        }
+        .reset-btn:active { background: #ef4444; color: white; }
+
+        .results-box {
+            background: var(--card); padding: 10px; border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5); flex-grow: 1; overflow-y: auto;
+        }
+        
+        .results-box strong { color: var(--primary); display: block; margin-bottom: 8px; text-align: center; }
+
+        #lista-tonalita { 
+            list-style: none; padding: 0; margin: 0; display: grid; 
+            grid-template-columns: 1fr 1fr; gap: 4px; 
+        }
+        #lista-tonalita li { 
+            background: #0f172a; padding: 6px; border-radius: 4px; 
+            font-size: 0.75rem; text-align: center; border: 1px solid #334155; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header"><h2>Keys from Chords</h2></div>
+
+<div id="chord-grid" class="grid-container"></div>
+
+<button class="reset-btn" onclick="resetApp()">RESET</button>
+
+<div class="results-box">
+    <strong>Compatible Keys</strong>
+    <ul id="lista-tonalita"></ul>
+</div>
+
+<script>
+    // Logica JS invariata
+    const noteNomiBase = ["DO", "DO#", "REb", "RE", "RE#", "MIb", "MI", "FA", "FA#", "SOLb", "SOL", "SOL#", "LAb", "LA", "LA#", "SIb", "SI", "DOb"];
+    const scaleAccordi = [
+        { nome: "DO+ / LA-", accordi: ["DO+", "RE-", "MI-", "FA+", "SOL+", "LA-", "SIdim"] },
+        { nome: "SOL+ / MI-", accordi: ["SOL+", "LA-", "SI-", "DO+", "RE+", "MI-", "FA#dim"] },
+        { nome: "RE+ / SI-", accordi: ["RE+", "MI-", "FA#-", "SOL+", "LA+", "SI-", "DO#dim"] },
+        { nome: "LA+ / FA#-", accordi: ["LA+", "SI-", "DO#-", "RE+", "MI+", "FA#-", "SOL#dim"] },
+        { nome: "MI+ / DO#-", accordi: ["MI+", "FA#-", "SOL#-", "LA+", "SI+", "DO#-", "RE#dim"] },
+        { nome: "SI+ / SOL#-", accordi: ["SI+", "DO#-", "RE#-", "MI+", "FA#+", "SOL#-", "LA#dim"] },
+        { nome: "FA#+ / RE#-", accordi: ["FA#+", "SOL#-", "LA#-", "SI+", "DO#+", "RE#-", "MI#dim"] },
+        { nome: "DO#+ / LA#-", accordi: ["DO#+", "RE#-", "MI#-", "FA#+", "SOL#+", "LA#-", "SI#dim"] },
+        { nome: "FA+ / RE-", accordi: ["FA+", "SOL-", "LA-", "SIb+", "DO+", "RE-", "MIdim"] },
+        { nome: "SIb+ / SOL-", accordi: ["SIb+", "DO-", "RE-", "MIb+", "FA+", "SOL-", "LAdim"] },
+        { nome: "MIb+ / DO-", accordi: ["MIb+", "FA-", "SOL-", "LAb+", "SIb+", "DO-", "REdim"] },
+        { nome: "LAb+ / FA-", accordi: ["LAb+", "SIb-", "DO-", "REb+", "MIb+", "FA-", "SOLdim"] },
+        { nome: "REb+ / SIb-", accordi: ["REb+", "MIb-", "FA-", "SOLb+", "LAb+", "SIb-", "DOdim"] },
+        { nome: "SOLb+ / MIb-", accordi: ["SOLb+", "LAb-", "SIb-", "DOb+", "REb+", "MIb-", "FAdim"] },
+        { nome: "DOb+ / LAb-", accordi: ["DOb+", "REb-", "MIb-", "FAb+", "SOLb+", "LAb-", "SIbdim"] }
+    ];
+
+    let selezionati = new Set();
+
+    function init() {
+        const grid = document.getElementById('chord-grid');
+        grid.innerHTML = '';
+        noteNomiBase.forEach(nota => {
+            const row = document.createElement('div');
+            row.className = 'chord-row';
+            row.innerHTML = `<span class="note-label" id="label-${nota}">${nota}</span>`;
+            ["+", "-", "dim"].forEach(suffix => {
+                const chord = nota + suffix;
+                const btn = document.createElement('button');
+                btn.className = 'btn suggested';
+                btn.innerHTML = suffix === "dim" ? "<i>dim</i>" : suffix;
+                btn.onclick = () => toggleChord(chord);
+                btn.id = `btn-${chord}`;
+                row.appendChild(btn);
+            });
+            grid.appendChild(row);
+        });
+        updateUI();
+    }
+
+    function toggleChord(chord) {
+        if (selezionati.has(chord)) selezionati.delete(chord);
+        else if (selezionati.size < 7) selezionati.add(chord);
+        updateUI();
+    }
+
+    function updateUI() {
+        const activeArray = Array.from(selezionati);
+        const res = scaleAccordi.filter(s => activeArray.every(acc => s.accordi.includes(acc)));
+        const accordiPossibili = new Set();
+        res.forEach(s => s.accordi.forEach(a => accordiPossibili.add(a)));
+
+        noteNomiBase.forEach(nota => {
+            const label = document.getElementById(`label-${nota}`);
+            let notaUtile = false;
+            ["+", "-", "dim"].forEach(suffix => {
+                const chord = nota + suffix;
+                const btn = document.getElementById(`btn-${chord}`);
+                btn.classList.remove('active', 'suggested', 'disabled');
+                if (selezionati.has(chord)) { btn.classList.add('active'); notaUtile = true; }
+                else if (activeArray.length === 0 || accordiPossibili.has(chord)) { btn.classList.add('suggested'); notaUtile = true; }
+                else { btn.classList.add('disabled'); }
+            });
+            if (notaUtile) label.classList.add('suggested'); else label.classList.remove('suggested');
+        });
+        const lista = document.getElementById('lista-tonalita');
+        lista.innerHTML = res.length && activeArray.length ? res.map(s => `<li>${s.nome}</li>`).join('') : '<li style="grid-column: span 2; opacity: 0.5;">-</li>';
+    }
+
+    function resetApp() { selezionati.clear(); updateUI(); }
+    init();
+</script>
+</body>
+</html>
